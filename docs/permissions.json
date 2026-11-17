@@ -1,0 +1,96 @@
+{
+  "roles": ["admin", "accounts", "purchase", "viewer", "platform_admin"],
+  "permissions": {
+    "company_settings": {
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "templates_edit": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "rules_edit": {
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "uploads_reconcile": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "review_decisions": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "read",
+      "viewer": "read"
+    },
+    "vendors_manage": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "yes",
+      "viewer": "read_masked"
+    },
+    "campaigns_start": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "tasks_approve": {
+      "admin": "yes",
+      "accounts": "designated_only",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "case_override": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_only",
+      "viewer": "no"
+    },
+    "inbox_reply": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_only",
+      "viewer": "read"
+    },
+    "proof_view": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_only",
+      "viewer": "read"
+    },
+    "proof_download": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no"
+    },
+    "reports_view": {
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "yes",
+      "viewer": "yes"
+    },
+    "audit_view": {
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "read"
+    },
+    "platform_console": {
+      "admin": "no",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "yes"
+    }
+  }
+}

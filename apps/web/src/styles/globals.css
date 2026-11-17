@@ -1,29 +1,28 @@
+@import "./tokens.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --navy-900: #03195B;
-  --blue-700: #0B2CB1;
-  --blue-600: #1951FC;
-  --blue-500: #3781FC;
-  --blue-400: #5AB0FF;
-  --blue-100: #CBE9FD;
-  --blue-50: #EEF6FF;
-  --bg: #F5F8FE;
-  --card: #FFFFFF;
-  --border: #E2E8F4;
-  --text: #0B1535;
-  --muted: #5B6785;
-  --ok: #16A34A;
-  --warn: #D97706;
-  --bad: #DC2626;
-  --idle: #64748B;
+@layer base {
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Accessible focus ring per Section 9.9 */
+  :focus-visible {
+    outline: 2px solid var(--blue-600);
+    outline-offset: 2px;
+  }
 }
 
-body {
-  color: var(--text);
-  background: var(--bg);
-  font-family: 'Inter', sans-serif;
-  -webkit-font-smoothing: antialiased;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-devanagari {
+  font-family: var(--font-devanagari);
 }

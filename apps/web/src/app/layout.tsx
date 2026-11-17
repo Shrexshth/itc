@@ -1,5 +1,6 @@
 import "@/styles/globals.css";
 import type { Metadata } from "next";
+import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "7teen ITC Follow-up Portal",
@@ -14,7 +15,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-surface-bg text-content-text antialiased">
-        {children}
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

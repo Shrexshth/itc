@@ -1,0 +1,54 @@
+/**
+ * Design Tokens for 7teen ITC Follow-up Portal.
+ * Generated from tokens.json per Section 9.1 of MASTER.md.
+ */
+:root {
+  /* Brand & Navigation */
+  --navy-900: #03195B;
+  --blue-700: #0B2CB1;
+  --blue-600: #1951FC;
+  --blue-500: #3781FC;
+  --blue-400: #5AB0FF;
+  --blue-100: #CBE9FD;
+  --blue-50: #EEF6FF;
+
+  /* Surfaces */
+  --bg: #F5F8FE;
+  --card: #FFFFFF;
+  --border: #E2E8F4;
+
+  /* Content */
+  --text: #0B1535;
+  --muted: #5B6785;
+
+  /* Semantic Status & Soft Backgrounds */
+  --ok: #16A34A;
+  --ok-bg: #DCFCE7;
+  --ok-border: #BBF7D0;
+
+  --warn: #D97706;
+  --warn-bg: #FEF3C7;
+  --warn-border: #FDE68A;
+
+  --bad: #DC2626;
+  --bad-bg: #FEE2E2;
+  --bad-border: #FECACA;
+
+  --idle: #64748B;
+  --idle-bg: #F1F5F9;
+  --idle-border: #E2E8F0;
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-devanagari: 'Noto Sans Devanagari', sans-serif;
+
+  /* Radii */
+  --radius-btn: 6px;
+  --radius-card: 8px;
+  --radius-input: 8px;
+  --radius-pill: 9999px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px 0 rgba(3, 25, 91, 0.04), 0 1px 2px -1px rgba(3, 25, 91, 0.04);
+  --shadow-popover: 0 10px 15px -3px rgba(3, 25, 91, 0.08), 0 4px 6px -4px rgba(3, 25, 91, 0.04);
+}

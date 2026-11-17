@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "phase/*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-types:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install Python dependencies
+        run: |
+          cd apps/api
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint API (Ruff)
+        run: |
+          cd apps/api
+          . .venv/bin/activate
+          ruff check .
+          ruff format --check .
+
+      - name: Typecheck API (Mypy)
+        run: |
+          cd apps/api
+          . .venv/bin/activate
+          mypy app
+
+      - name: Install Web dependencies
+        run: |
+          cd apps/web
+          npm ci
+
+      - name: Lint Web (ESLint)
+        run: |
+          cd apps/web
+          npm run lint
+
+      - name: Typecheck Web (TypeScript)
+        run: |
+          cd apps/web
+          npm run typecheck
+
+  test-api:
+    name: Test API & Case Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          cd apps/api
+          python -m venv .venv
+          . .venv/bin/activate
+          pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run Pytest
+        run: |
+          cd apps/api
+          . .venv/bin/activate
+          pytest -v
+
+      - name: Check Edge Case Coverage
+        run: |
+          python3 scripts/case_coverage.py
+
+      - name: Verify OpenAPI Spec Diff
+        run: |
+          cd apps/api
+          . .venv/bin/activate
+          python scripts/generate_openapi.py
+          git diff --exit-code docs/API.md || (echo "docs/API.md is outdated. Run 'make api-spec'." && exit 1)

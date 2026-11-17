@@ -1,0 +1,30 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+RUN pip install --no-cache-dir fastapi uvicorn
+
+COPY <<EOF /app/main.py
+from fastapi import FastAPI, Request
+app = FastAPI(title="Provider Fakes Service")
+
+@app.get("/healthz")
+def healthz():
+    return {"status": "fakes-online"}
+
+@app.post("/whatsapp/send")
+async def wa_send(req: Request):
+    return {"status": "sent", "message_id": "wa_fake_msg_001"}
+
+@app.post("/email/send")
+async def email_send(req: Request):
+    return {"status": "sent", "id": "email_fake_msg_001"}
+
+@app.post("/voice/dial")
+async def voice_dial(req: Request):
+    return {"status": "queued", "call_id": "call_fake_001"}
+EOF
+
+EXPOSE 9000
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9000"]

@@ -39,10 +39,15 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "B", "A", "C4", "SIM"]
-ignore = ["B008"]
+ignore = ["B008", "E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["N802", "E501"]
+"alembic/*" = ["E402"]
 
 [tool.mypy]
 python_version = "3.12"

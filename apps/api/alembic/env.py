@@ -12,7 +12,9 @@ from alembic import context
 # Ensure apps/api is in sys.path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import app.db.models  # noqa: F401, E402
 from app.core.config import settings  # noqa: E402
+from app.db.base import Base  # noqa: E402
 
 config = context.config
 
@@ -22,7 +24,7 @@ if config.config_file_name is not None:
 # Set database URL from settings
 config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
-target_metadata = None  # Populated in Phase P2 with SQLAlchemy Base.metadata
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

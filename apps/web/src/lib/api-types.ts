@@ -596,6 +596,139 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Uploads
+         * @description List uploads for current company with versions and status.
+         */
+        get: operations["list_uploads_api_v1_uploads_get"];
+        put?: never;
+        /**
+         * Create Upload
+         * @description Upload a books or GSTR-2B file.
+         *     Enforces:
+         *     - U08: Rejection of macro files (.xlsm), encrypted files, size limits.
+         *     - U01: SHA256 duplicate rejection (same file, kind, period for company).
+         *     - U02: Versioning for corrected files of the same period (supersedes old).
+         */
+        post: operations["create_upload_api_v1_uploads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upload
+         * @description Get single upload detail.
+         */
+        get: operations["get_upload_api_v1_uploads__upload_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Upload
+         * @description Parse uploaded file and generate validation preview (first 20 rows, errors, period match).
+         */
+        get: operations["preview_upload_api_v1_uploads__upload_id__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse And Commit Upload
+         * @description Parse upload and commit rows to books_invoices or gstr2b_invoices.
+         *     U14: Atomic commit. If parser fails, upload is marked failed and no partial rows persist.
+         */
+        post: operations["parse_and_commit_upload_api_v1_uploads__upload_id__parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{upload_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Upload Errors
+         * @description Download error CSV with U15 injection protection.
+         */
+        get: operations["download_upload_errors_api_v1_uploads__upload_id__errors_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Presets
+         * @description List column mapping presets.
+         */
+        get: operations["list_presets_api_v1_uploads_presets_get"];
+        put?: never;
+        /**
+         * Create Preset
+         * @description Save column mapping preset.
+         */
+        post: operations["create_preset_api_v1_uploads_presets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -648,6 +781,21 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** Body_create_upload_api_v1_uploads_post */
+        Body_create_upload_api_v1_uploads_post: {
+            /**
+             * Kind
+             * @description 'books' or 'gstr2b'
+             */
+            kind: string;
+            /**
+             * Period
+             * @description First of month date, e.g. '2024-05-01'
+             */
+            period: string;
+            /** File */
+            file: string;
         };
         /** Body_preview_vendor_import_api_v1_vendors_import_preview_post */
         Body_preview_vendor_import_api_v1_vendors_import_preview_post: {
@@ -883,6 +1031,47 @@ export interface components {
              */
             requires_totp: boolean;
         };
+        /** MappingPresetCreate */
+        MappingPresetCreate: {
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Mapping */
+            mapping: {
+                [key: string]: unknown;
+            };
+            /** Header Signature */
+            header_signature: string;
+        };
+        /** MappingPresetOut */
+        MappingPresetOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Kind */
+            kind: string;
+            /** Name */
+            name: string;
+            /** Mapping */
+            mapping: {
+                [key: string]: unknown;
+            };
+            /** Header Signature */
+            header_signature: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
@@ -1002,6 +1191,151 @@ export interface components {
         UpdateMemberRoleRequest: {
             /** Role */
             role: string;
+        };
+        /** UploadOut */
+        UploadOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Source Format */
+            source_format: string;
+            /** File Path */
+            file_path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Status */
+            status: string;
+            /** Version */
+            version: number;
+            /** Supersedes Upload Id */
+            supersedes_upload_id?: string | null;
+            /** Row Count */
+            row_count?: number | null;
+            /** Error Summary */
+            error_summary?: {
+                [key: string]: unknown;
+            } | null;
+            /** Uploaded By */
+            uploaded_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** UploadParseCommitIn */
+        UploadParseCommitIn: {
+            /** Sheet Name */
+            sheet_name?: string | null;
+            /** Custom Mapping */
+            custom_mapping?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Aggregate Vouchers
+             * @default true
+             */
+            aggregate_vouchers: boolean;
+        };
+        /** UploadParseCommitOut */
+        UploadParseCommitOut: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /** Status */
+            status: string;
+            /** Row Count */
+            row_count: number;
+            /** Valid Count */
+            valid_count: number;
+            /** Error Count */
+            error_count: number;
+            /** Message */
+            message: string;
+        };
+        /** UploadPreviewOut */
+        UploadPreviewOut: {
+            /**
+             * Upload Id
+             * Format: uuid
+             */
+            upload_id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Detected Period */
+            detected_period?: string | null;
+            /** Period Matches */
+            period_matches: boolean;
+            /** Period Mismatch Message */
+            period_mismatch_message?: string | null;
+            /** Total Rows */
+            total_rows: number;
+            /** Valid Rows Count */
+            valid_rows_count: number;
+            /** Error Rows Count */
+            error_rows_count: number;
+            /**
+             * Missing Gstin Count
+             * @default 0
+             */
+            missing_gstin_count: number;
+            /**
+             * Voucher Aggregated Count
+             * @default 0
+             */
+            voucher_aggregated_count: number;
+            /**
+             * Available Sheets
+             * @default []
+             */
+            available_sheets: string[];
+            /** Detected Sheet */
+            detected_sheet?: string | null;
+            /** Preview Rows */
+            preview_rows: {
+                [key: string]: unknown;
+            }[];
+            /** Errors */
+            errors: components["schemas"]["UploadRowErrorOut"][];
+        };
+        /** UploadRowErrorOut */
+        UploadRowErrorOut: {
+            /** Row Number */
+            row_number: number;
+            /** Column */
+            column: string;
+            /** Message */
+            message: string;
+            /** Raw Value */
+            raw_value?: string | null;
         };
         /** UserProfileOut */
         UserProfileOut: {
@@ -2523,6 +2857,288 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_uploads_api_v1_uploads_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by 'books' or 'gstr2b' */
+                kind?: string | null;
+                /** @description Filter by period 'YYYY-MM-01' */
+                period?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_upload_api_v1_uploads_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_upload_api_v1_uploads_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_upload_api_v1_uploads__upload_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_upload_api_v1_uploads__upload_id__preview_get: {
+        parameters: {
+            query?: {
+                /** @description Target Excel sheet */
+                sheet_name?: string | null;
+                /** @description Aggregate lines by voucher (U10) */
+                aggregate_vouchers?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_and_commit_upload_api_v1_uploads__upload_id__parse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["UploadParseCommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadParseCommitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_upload_errors_api_v1_uploads__upload_id__errors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_presets_api_v1_uploads_presets_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingPresetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_preset_api_v1_uploads_presets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MappingPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MappingPresetOut"];
                 };
             };
             /** @description Validation Error */

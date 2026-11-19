@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, ColumnDef } from "@/components/tables/DataTable";
 import { StatusPill } from "@/components/status/StatusPill";
 import { DateTime } from "@/components/ui/DateTime";
-import { Upload, Plus, FileSpreadsheet, Eye, History } from "lucide-react";
-import { mockUploads } from "../../../../tests/mocks/data";
+import { Upload as UploadIcon, Plus, FileSpreadsheet, Eye, History } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 interface UploadRow {
   id: string;
@@ -16,33 +16,58 @@ interface UploadRow {
   period: string;
   version: number;
   status: string;
-  rowCount: number;
-  fileName: string;
-  fileSize: string;
-  uploadedBy: string;
-  uploadedAt: string;
+  row_count?: number | null;
+  file_path: string;
+  size_bytes: number;
+  uploaded_by?: string | null;
+  created_at: string;
 }
 
 export default function UploadsPage() {
-  const [uploads] = useState<UploadRow[]>(mockUploads);
+  const [uploads, setUploads] = useState<UploadRow[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchUploads = async () => {
+    try {
+      const headers = authService.getAuthHeaders();
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const res = await fetch(`${API_BASE_URL}/api/v1/uploads`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setUploads(data);
+      }
+    } catch (err) {
+      console.error("Failed to fetch uploads:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchUploads();
+  }, []);
 
   const columns: ColumnDef<UploadRow>[] = [
     {
-      key: "fileName",
+      key: "file_path",
       header: "File Details",
-      render: (row) => (
-        <div className="flex items-center gap-2.5">
-          <FileSpreadsheet className="w-5 h-5 text-brand-600 flex-shrink-0" />
-          <div>
-            <span className="font-semibold text-navy-900 block truncate max-w-[220px]">
-              {row.fileName}
-            </span>
-            <span className="text-[10px] text-content-muted">
-              {row.fileSize} • {row.rowCount.toLocaleString("en-IN")} rows
-            </span>
+      render: (row) => {
+        const fileName = row.file_path.split("/").pop() || "upload";
+        const sizeMb = (row.size_bytes / (1024 * 1024)).toFixed(2);
+        return (
+          <div className="flex items-center gap-2.5">
+            <FileSpreadsheet className="w-5 h-5 text-brand-600 flex-shrink-0" />
+            <div>
+              <span className="font-semibold text-navy-900 block truncate max-w-[220px]">
+                {fileName}
+              </span>
+              <span className="text-[10px] text-content-muted">
+                {sizeMb} MB • {(row.row_count || 0).toLocaleString("en-IN")} rows
+              </span>
+            </div>
           </div>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: "kind",
@@ -70,35 +95,23 @@ export default function UploadsPage() {
     {
       key: "status",
       header: "Status",
-      render: (row) => (
-        <StatusPill
-          status={row.status === "parsed" ? "ok" : "warn"}
-          label={row.status}
-          size="sm"
-        />
-      ),
+      render: (row) => {
+        const pillStatus =
+          row.status === "parsed"
+            ? "ok"
+            : row.status === "failed"
+            ? "bad"
+            : row.status === "superseded"
+            ? "idle"
+            : "warn";
+        return <StatusPill status={pillStatus} label={row.status} size="sm" />;
+      },
     },
     {
-      key: "uploadedBy",
-      header: "Uploaded By",
+      key: "created_at",
+      header: "Uploaded At",
       render: (row) => (
-        <div>
-          <span className="text-xs text-navy-900 block">{row.uploadedBy}</span>
-          <DateTime date={row.uploadedAt} includeTime className="text-[10px] text-content-muted block" />
-        </div>
-      ),
-    },
-    {
-      key: "actions",
-      header: "",
-      className: "text-right",
-      render: (row) => (
-        <Link
-          href={`/uploads/${row.id}`}
-          className="inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-700 font-semibold"
-        >
-          <Eye className="w-3.5 h-3.5" /> View
-        </Link>
+        <DateTime date={row.created_at} includeTime className="text-xs text-content-muted block" />
       ),
     },
   ];
@@ -119,11 +132,13 @@ export default function UploadsPage() {
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={uploads}
-        keyField="id"
-      />
+      {loading ? (
+        <div className="rounded-xl border border-surface-border bg-surface-card p-12 text-center text-xs text-content-muted">
+          Loading uploads...
+        </div>
+      ) : (
+        <DataTable columns={columns} data={uploads} keyField="id" />
+      )}
     </AppShell>
   );
 }

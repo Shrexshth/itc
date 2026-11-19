@@ -4,6 +4,16 @@ const nextConfig = {
   poweredByHeader: false,
   webpack: (config, { isServer }) => {
     if (isServer) {
+      if (Array.isArray(config.externals)) {
+        config.externals.push({
+          "msw/browser": "commonjs msw/browser",
+        });
+      } else {
+        config.externals = [
+          ...(config.externals || []),
+          { "msw/browser": "commonjs msw/browser" },
+        ];
+      }
       if (Array.isArray(config.resolve.alias)) {
         config.resolve.alias.push({ name: "msw/browser", alias: false });
       } else {

@@ -1,0 +1,61 @@
+{
+  "data": {
+    "docdata": {
+      "b2b": [
+        {
+          "ctin": "27AAACA1234A1Z5",
+          "cname": "Alpha Traders Ltd",
+          "inv": [
+            {
+              "inum": "INV/2024/00101",
+              "idt": "15-05-2024",
+              "val": 11800.0,
+              "pos": "27",
+              "rchrg": "N",
+              "inv_typ": "R",
+              "itcavl": "Y",
+              "rsn": "",
+              "items": [
+                {
+                  "num": 1,
+                  "txval": 10000.0,
+                  "iamt": 0.0,
+                  "camt": 900.0,
+                  "samt": 900.0,
+                  "csamt": 0.0
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cdnr": [
+        {
+          "ctin": "27AAACA1234A1Z5",
+          "cname": "Alpha Traders Ltd",
+          "nt": [
+            {
+              "ntnum": "CN/2024/001",
+              "ntdt": "20-05-2024",
+              "nttyp": "C",
+              "val": 1180.0,
+              "pos": "27",
+              "rchrg": "N",
+              "itcavl": "Y",
+              "items": [
+                {
+                  "num": 1,
+                  "txval": 1000.0,
+                  "iamt": 0.0,
+                  "camt": 90.0,
+                  "samt": 90.0,
+                  "csamt": 0.0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

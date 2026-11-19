@@ -13,33 +13,73 @@ import { Money } from "@/components/ui/Money";
 import {
   ArrowLeft,
   ArrowRight,
-  FileCheck2,
-  AlertTriangle,
   Download,
   Play,
-  RotateCcw,
+  AlertTriangle,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  FileSpreadsheet,
 } from "lucide-react";
+import { authService } from "@/lib/auth";
+
+interface PreviewData {
+  headers: string[];
+  detected_mapping: Record<string, string>;
+  detected_period?: string | null;
+  period_matches: boolean;
+  sheets: string[];
+  total_rows: number;
+  valid_rows_count: number;
+  errors_count: number;
+  missing_gstin_count: number;
+  voucher_aggregated_count: number;
+  preview_rows: Array<{
+    row_number?: number;
+    gstin?: string;
+    pan?: string;
+    inv_no_norm?: string;
+    inv_no_raw?: string;
+    inv_date?: string;
+    taxable?: number | string;
+    total?: number | string;
+    doc_type?: string;
+    flags?: string[];
+  }>;
+  errors: Array<{
+    row_number: number;
+    column: string;
+    message: string;
+    raw_value?: string | null;
+  }>;
+}
 
 export default function NewUploadWizardPage() {
   const router = useRouter();
   const [activeStep, setActiveStep] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Step 1: Upload Details
+  // Step 0: Upload Details
   const [kind, setKind] = useState<"books" | "gstr2b">("books");
   const [period, setPeriod] = useState("2026-11-01");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadId, setUploadId] = useState<string | null>(null);
 
-  // Step 2: Mapping
+  // Step 1: Mapping & Preview Data
+  const [preview, setPreview] = useState<PreviewData | null>(null);
+  const [selectedSheet, setSelectedSheet] = useState<string>("");
   const [mapping, setMapping] = useState<Record<string, string>>({
     gstin: "Supplier GSTIN",
-    invoice_no: "Invoice No",
-    date: "Invoice Date",
+    inv_no: "Invoice No",
+    inv_date: "Invoice Date",
     taxable: "Taxable Value",
     total: "Total Amount",
   });
 
-  // Step 4: Dry-run flag (R40)
+  // Step 3: Options
   const [dryRun, setDryRun] = useState(false);
+  const [aggregateVouchers, setAggregateVouchers] = useState(true);
 
   const steps = [
     { id: 0, label: "Choose & Upload", description: "Format & Period" },
@@ -50,44 +90,129 @@ export default function NewUploadWizardPage() {
 
   const targetFields: TargetField[] = [
     { key: "gstin", label: "Supplier GSTIN", required: true, sampleDescription: "15-digit alphanumeric GST identification" },
-    { key: "invoice_no", label: "Invoice Number", required: true, sampleDescription: "Supplier invoice number (normalized)" },
-    { key: "date", label: "Invoice Date", required: true, sampleDescription: "Date of invoice (day-first: dd/mm/yyyy)" },
+    { key: "inv_no", label: "Invoice Number", required: true, sampleDescription: "Supplier invoice number (normalized)" },
+    { key: "inv_date", label: "Invoice Date", required: true, sampleDescription: "Date of invoice (day-first: dd/mm/yyyy)" },
     { key: "taxable", label: "Taxable Value", required: true, sampleDescription: "Base purchase amount before GST" },
     { key: "total", label: "Total Amount", required: true, sampleDescription: "Gross invoice total including all taxes" },
     { key: "igst", label: "Integrated Tax (IGST)", required: false, sampleDescription: "Inter-state GST amount" },
     { key: "cgst", label: "Central Tax (CGST)", required: false, sampleDescription: "Intra-state central GST amount" },
     { key: "sgst", label: "State Tax (SGST)", required: false, sampleDescription: "Intra-state state GST amount" },
+    { key: "cess", label: "Cess Amount", required: false, sampleDescription: "GST Compensation Cess" },
+    { key: "voucher_no", label: "Voucher Number", required: false, sampleDescription: "Voucher / Bill reference (U10)" },
+    { key: "party_name", label: "Party Name", required: false, sampleDescription: "Vendor / Supplier Trade Name" },
   ];
 
-  const detectedHeaders = [
-    "Supplier GSTIN",
-    "Party Name",
-    "Invoice No",
-    "Invoice Date",
-    "Voucher Type",
-    "Taxable Value",
-    "IGST Amount",
-    "CGST Amount",
-    "SGST Amount",
-    "Total Amount",
-  ];
+  const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-  const previewRows = [
-    { gstin: "27AAACW5544K1Z8", party: "Western Steel Corp", invoice: "WS/24-25/1042", date: "04-11-2026", taxable: 1500000, total: 1770000, status: "valid" },
-    { gstin: "27AAACB1234F1Z5", party: "Bharat Electronics Ltd", invoice: "BES-9821", date: "08-11-2026", taxable: 800000, total: 944000, status: "valid" },
-    { gstin: "27AABCS9876C1Z2", party: "Shree Ganesh Logistics", invoice: "SGL/2026/89", date: "10-11-2026", taxable: 500000, total: 590000, status: "valid" },
-    { gstin: "INVALID_GSTIN", party: "Local Hardware Store", invoice: "LHS-101", date: "12-11-2026", taxable: 25000, total: 29500, status: "error", error: "Missing/invalid GSTIN (U11)" },
-  ];
+  const fetchPreview = async (id: string, sheet?: string) => {
+    const headers = authService.getAuthHeaders();
+    const sheetQuery = sheet ? `?sheet=${encodeURIComponent(sheet)}` : "";
+    const res = await fetch(`${API_BASE_URL}/api/v1/uploads/${id}/preview${sheetQuery}`, {
+      headers,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: "Preview generation failed" }));
+      throw new Error(err.detail || "Preview generation failed");
+    }
+    const data: PreviewData = await res.json();
+    setPreview(data);
+    if (data.sheets && data.sheets.length > 0 && !selectedSheet) {
+      setSelectedSheet(data.sheets[0]);
+    }
+    if (data.detected_mapping && Object.keys(data.detected_mapping).length > 0) {
+      setMapping((prev) => ({ ...prev, ...data.detected_mapping }));
+    }
+    return data;
+  };
 
-  const handleNext = () => {
-    if (activeStep < steps.length - 1) {
-      setActiveStep(activeStep + 1);
-    } else {
-      router.push("/reconciliation/run_01");
+  const handleUploadAndProceed = async () => {
+    if (!selectedFile) {
+      setErrorMsg("Please select a file to upload.");
+      return;
+    }
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("kind", kind);
+      formData.append("period", period);
+
+      const authHeaders = authService.getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/api/v1/uploads`, {
+        method: "POST",
+        headers: authHeaders,
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Upload failed" }));
+        if (res.status === 409) {
+          throw new Error(err.detail || "Duplicate file detected for this filing period (Case U01).");
+        }
+        throw new Error(err.detail || "Upload failed");
+      }
+
+      const upload = await res.json();
+      setUploadId(upload.id);
+
+      await fetchPreview(upload.id);
+      setActiveStep(1);
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to process upload");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCommitParse = async () => {
+    if (!uploadId) return;
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const authHeaders = authService.getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/api/v1/uploads/${uploadId}/parse`, {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          selected_sheet: selectedSheet || undefined,
+          mapping: kind === "books" ? mapping : undefined,
+          aggregate_vouchers: aggregateVouchers,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: "Failed to parse and commit upload" }));
+        throw new Error(err.detail || "Failed to parse upload");
+      }
+
+      router.push("/uploads");
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to commit upload");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleNext = async () => {
+    if (activeStep === 0) {
+      await handleUploadAndProceed();
+    } else if (activeStep === 1) {
+      setActiveStep(2);
+    } else if (activeStep === 2) {
+      setActiveStep(3);
+    } else if (activeStep === 3) {
+      await handleCommitParse();
     }
   };
 
   const handleBack = () => {
+    setErrorMsg(null);
     if (activeStep > 0) setActiveStep(activeStep - 1);
   };
 
@@ -102,9 +227,27 @@ export default function NewUploadWizardPage() {
         ]}
       />
 
+      {errorMsg && (
+        <div className="mb-6 p-4 rounded-xl border border-status-bad/30 bg-status-bad/10 text-status-bad text-xs flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setErrorMsg(null)}
+            className="text-status-bad font-semibold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Stepper Card */}
       <div className="rounded-xl bg-surface-card p-6 border border-surface-border shadow-sm mb-6">
-        <Stepper steps={steps} activeStep={activeStep} onStepClick={setActiveStep} />
+        <Stepper steps={steps} activeStep={activeStep} onStepClick={(step) => {
+          if (step < activeStep) setActiveStep(step);
+        }} />
       </div>
 
       {/* Step Container */}
@@ -159,9 +302,13 @@ export default function NewUploadWizardPage() {
                   <option value="2026-11-01">November 2026</option>
                   <option value="2026-10-01">October 2026</option>
                   <option value="2026-09-01">September 2026</option>
+                  <option value="2026-08-01">August 2026</option>
+                  <option value="2026-07-01">July 2026</option>
+                  <option value="2026-06-01">June 2026</option>
+                  <option value="2026-05-01">May 2026</option>
                 </select>
                 <span className="text-[11px] text-content-muted mt-1 block">
-                  Dates falling outside selected period are detected (Case U03).
+                  Dates falling outside selected period are detected and flagged (Case U03).
                 </span>
               </div>
             </div>
@@ -171,13 +318,65 @@ export default function NewUploadWizardPage() {
                 Drop Excel, CSV, or Portal JSON File
               </label>
               <FileDropzone onFileSelect={(file) => setSelectedFile(file)} />
+              {selectedFile && (
+                <div className="mt-3 flex items-center gap-2 text-xs text-brand-700 bg-brand-50 p-2.5 rounded-lg border border-brand-100">
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span className="font-medium">{selectedFile.name}</span>
+                  <span className="text-content-muted">({(selectedFile.size / 1024).toFixed(1)} KB)</span>
+                </div>
+              )}
             </div>
           </div>
         )}
 
-        {/* Step 1: Mapping */}
-        {activeStep === 1 && (
+        {/* Step 1: Mapping & Preview */}
+        {activeStep === 1 && preview && (
           <div className="space-y-6">
+            {/* Period Mismatch Warning (U03) */}
+            {!preview.period_matches && preview.detected_period && (
+              <div className="p-4 rounded-xl border border-status-warn/40 bg-status-warn/10 text-status-warn text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                  <span>
+                    <strong>Period Mismatch (Case U03):</strong> File invoices are primarily from{" "}
+                    <strong>{preview.detected_period}</strong>, but upload was registered for{" "}
+                    <strong>{period}</strong>.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPeriod(preview.detected_period!)}
+                  className="px-2.5 py-1 text-xs font-semibold rounded bg-status-warn text-white hover:bg-status-warn/90"
+                >
+                  Switch Period to {preview.detected_period}
+                </button>
+              </div>
+            )}
+
+            {/* Sheet Selector for Excel (U04) */}
+            {preview.sheets && preview.sheets.length > 1 && (
+              <div className="p-3 bg-surface-bg rounded-lg border border-surface-border">
+                <label className="block text-xs font-semibold text-navy-900 mb-1">
+                  Select Excel Sheet (Multiple sheets detected):
+                </label>
+                <select
+                  value={selectedSheet}
+                  onChange={(e) => {
+                    const nextSheet = e.target.value;
+                    setSelectedSheet(nextSheet);
+                    if (uploadId) fetchPreview(uploadId, nextSheet);
+                  }}
+                  className="px-3 py-1.5 text-xs border border-surface-border rounded-lg bg-surface-card"
+                >
+                  {preview.sheets.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <h3 className="text-sm font-bold text-navy-900">Map Columns to Schema</h3>
               <p className="text-xs text-content-muted mt-0.5">
@@ -187,7 +386,7 @@ export default function NewUploadWizardPage() {
 
             <ColumnMapper
               targets={targetFields}
-              detectedHeaders={detectedHeaders}
+              detectedHeaders={preview.headers}
               mapping={mapping}
               onMappingChange={(targetKey, headerName) =>
                 setMapping((prev) => ({ ...prev, [targetKey]: headerName }))
@@ -197,36 +396,43 @@ export default function NewUploadWizardPage() {
         )}
 
         {/* Step 2: Validation Preview */}
-        {activeStep === 2 && (
+        {activeStep === 2 && preview && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-bold text-navy-900">Validation Summary & Preview</h3>
                 <p className="text-xs text-content-muted mt-0.5">
-                  Parsed first 4 rows out of 2,450 rows. 1 error flagged.
+                  Parsed first {preview.preview_rows.length} rows out of {preview.total_rows} total rows.
                 </p>
               </div>
 
-              <button
-                type="button"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-surface-border text-navy-900 bg-surface-card hover:bg-surface-bg shadow-xs"
-              >
-                <Download className="w-3.5 h-3.5" /> Download Errors (.xlsx)
-              </button>
+              {uploadId && (
+                <a
+                  href={`${API_BASE_URL}/api/v1/uploads/${uploadId}/errors`}
+                  download
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border border-surface-border text-navy-900 bg-surface-card hover:bg-surface-bg shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download Errors (.csv)
+                </a>
+              )}
             </div>
 
-            <div className="grid grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="p-3 rounded-lg bg-status-ok/10 border border-status-ok/20 text-xs">
-                <span className="font-bold text-status-ok block">2,449 Rows Valid</span>
+                <span className="font-bold text-status-ok block">{preview.valid_rows_count} Rows Valid</span>
                 <span className="text-[11px] text-content-muted">Ready for matching</span>
               </div>
               <div className="p-3 rounded-lg bg-status-warn/10 border border-status-warn/20 text-xs">
-                <span className="font-bold text-status-warn block">1 Missing GSTIN</span>
-                <span className="text-[11px] text-content-muted">Routed to quarantine (U11)</span>
+                <span className="font-bold text-status-warn block">{preview.missing_gstin_count} Missing GSTIN</span>
+                <span className="text-[11px] text-content-muted">Quarantine bucket (U11)</span>
               </div>
               <div className="p-3 rounded-lg bg-brand-50 border border-brand-100 text-xs">
-                <span className="font-bold text-brand-700 block">Day-First Parsed</span>
-                <span className="text-[11px] text-content-muted">dd/mm/yyyy verified (U05)</span>
+                <span className="font-bold text-brand-700 block">{preview.voucher_aggregated_count} Lines Merged</span>
+                <span className="text-[11px] text-content-muted">Voucher aggregated (U10)</span>
+              </div>
+              <div className="p-3 rounded-lg bg-status-bad/10 border border-status-bad/20 text-xs">
+                <span className="font-bold text-status-bad block">{preview.errors_count} Validation Errors</span>
+                <span className="text-[11px] text-content-muted">Row errors flagged</span>
               </div>
             </div>
 
@@ -235,28 +441,32 @@ export default function NewUploadWizardPage() {
               <table className="w-full text-xs text-left">
                 <thead className="bg-surface-bg text-content-muted border-b border-surface-border">
                   <tr>
+                    <th className="p-2.5">Row #</th>
                     <th className="p-2.5">GSTIN</th>
-                    <th className="p-2.5">Party</th>
                     <th className="p-2.5">Invoice No</th>
                     <th className="p-2.5">Date</th>
                     <th className="p-2.5">Taxable</th>
+                    <th className="p-2.5">Total</th>
                     <th className="p-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-border">
-                  {previewRows.map((row, idx) => (
-                    <tr key={idx} className={row.status === "error" ? "bg-status-bad/5" : ""}>
-                      <td className="p-2.5 font-mono">{row.gstin}</td>
-                      <td className="p-2.5">{row.party}</td>
-                      <td className="p-2.5 font-mono">{row.invoice}</td>
-                      <td className="p-2.5 tabular-nums">{row.date}</td>
+                  {preview.preview_rows.map((row, idx) => (
+                    <tr key={idx} className={row.flags?.includes("missing_gstin") ? "bg-status-warn/5" : ""}>
+                      <td className="p-2.5 tabular-nums text-content-muted">{row.row_number || idx + 1}</td>
+                      <td className="p-2.5 font-mono">{row.gstin || "MISSING"}</td>
+                      <td className="p-2.5 font-mono">{row.inv_no_norm || row.inv_no_raw || "-"}</td>
+                      <td className="p-2.5 tabular-nums">{row.inv_date || "-"}</td>
                       <td className="p-2.5 tabular-nums">
-                        <Money amount={row.taxable} />
+                        <Money amount={Number(row.taxable || 0)} />
+                      </td>
+                      <td className="p-2.5 tabular-nums">
+                        <Money amount={Number(row.total || 0)} />
                       </td>
                       <td className="p-2.5">
                         <StatusPill
-                          status={row.status === "valid" ? "ok" : "bad"}
-                          label={row.status === "valid" ? "Passed" : "Flagged"}
+                          status={row.flags?.includes("missing_gstin") ? "warn" : "ok"}
+                          label={row.flags?.includes("missing_gstin") ? "Quarantine" : "Valid"}
                           size="sm"
                         />
                       </td>
@@ -287,14 +497,22 @@ export default function NewUploadWizardPage() {
               </div>
               <div className="flex justify-between py-1 border-b border-surface-border">
                 <span className="text-content-muted">Period</span>
-                <span className="font-semibold text-navy-900">November 2026</span>
+                <span className="font-semibold text-navy-900">{period}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">File Rows</span>
-                <span className="font-semibold text-navy-900 tabular-nums">2,450 rows</span>
+                <span className="text-content-muted">Parsed Valid Rows</span>
+                <span className="font-semibold text-navy-900 tabular-nums">
+                  {preview?.valid_rows_count || 0} rows
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-surface-border">
+                <span className="text-content-muted">Voucher Aggregation (Case U10)</span>
+                <span className="font-semibold text-brand-700">
+                  {aggregateVouchers ? "Enabled (Multi-line invoices summed)" : "Disabled"}
+                </span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-content-muted">Look-back Matching (R16)</span>
+                <span className="text-content-muted">Look-back Matching (Case R16)</span>
                 <span className="font-semibold text-status-ok">Active (Last 6 Months)</span>
               </div>
             </div>
@@ -324,7 +542,7 @@ export default function NewUploadWizardPage() {
           <button
             type="button"
             onClick={handleBack}
-            disabled={activeStep === 0}
+            disabled={activeStep === 0 || loading}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md border border-surface-border text-content-muted hover:bg-surface-bg disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back
@@ -333,9 +551,14 @@ export default function NewUploadWizardPage() {
           <button
             type="button"
             onClick={handleNext}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-600 text-white hover:bg-brand-700 shadow-sm"
+            disabled={loading || (activeStep === 0 && !selectedFile)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-600 text-white hover:bg-brand-700 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {activeStep === steps.length - 1 ? (
+            {loading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Processing...
+              </>
+            ) : activeStep === steps.length - 1 ? (
               <>
                 <Play className="w-3.5 h-3.5" /> Run Reconciliation
               </>

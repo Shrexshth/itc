@@ -13,7 +13,18 @@ from fastapi.responses import Response
 from app.core.config import settings
 from app.core.errors import APIError, api_error_handler, generic_exception_handler
 from app.core.logging import logger, setup_logging
-from app.routers import audit, auth, companies, health, invites, me, platform, team, vendors
+from app.routers import (
+    audit,
+    auth,
+    companies,
+    health,
+    invites,
+    me,
+    platform,
+    team,
+    uploads,
+    vendors,
+)
 
 
 @asynccontextmanager
@@ -75,3 +86,4 @@ app.include_router(team.router, prefix="/api/v1")
 app.include_router(platform.router, prefix="/api/v1")
 app.include_router(audit.router, prefix="/api/v1")
 app.include_router(vendors.router, prefix="/api/v1")
+app.include_router(uploads.router, prefix="/api/v1")

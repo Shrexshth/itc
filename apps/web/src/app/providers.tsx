@@ -6,7 +6,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(process.env.NEXT_PUBLIC_MOCKS !== "1");
 
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_MOCKS === "1") {
+    if (process.env.NEXT_PUBLIC_MOCKS === "1" && typeof window !== "undefined") {
       import("../../tests/mocks/browser")
         .then(({ worker }) =>
           worker.start({ onUnhandledRequest: "bypass" } as Parameters<typeof worker.start>[0])

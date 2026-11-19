@@ -21,3 +21,7 @@ system_clock = SystemClock()
 
 def get_clock() -> Clock:
     return system_clock
+
+
+def utc_now() -> datetime:
+    return system_clock.now_utc()

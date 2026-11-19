@@ -1,40 +1,65 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DataTable, ColumnDef } from "@/components/tables/DataTable";
 import { StatusPill } from "@/components/status/StatusPill";
 import { FilterBar } from "@/components/tables/FilterBar";
-import { Upload, Plus, Eye, Users } from "lucide-react";
-import { mockVendors } from "../../../../tests/mocks/data";
+import { Upload, Eye, ShieldAlert, AlertTriangle } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 interface VendorRow {
   id: string;
   name: string;
   gstin: string;
   pan: string;
-  stateCode: string;
+  state_code: string;
   status: string;
-  filingFrequency: string;
-  language: string;
-  isSensitive: boolean;
-  owner: string;
-  contactsCount: number;
-  reliabilityScore: number;
+  filing_frequency: string;
+  preferred_language: string;
+  is_sensitive: boolean;
+  contact_status: string;
+  contacts_count: number;
+  open_cases_count: number;
+  created_at: string;
 }
 
 export default function VendorsPage() {
-  const [vendors] = useState<VendorRow[]>(mockVendors);
+  const [vendors, setVendors] = useState<VendorRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
-  const filtered = vendors.filter(
-    (v) =>
-      search === "" ||
-      v.name.toLowerCase().includes(search.toLowerCase()) ||
-      v.gstin.toLowerCase().includes(search.toLowerCase())
-  );
+  const fetchVendors = async () => {
+    setLoading(true);
+    try {
+      const headers = authService.getAuthHeaders();
+      const params = new URLSearchParams();
+      if (search) params.set("q", search);
+      if (statusFilter) params.set("status", statusFilter);
+
+      const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const res = await fetch(`${API_BASE_URL}/api/v1/vendors?${params.toString()}`, {
+        headers,
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setVendors(data);
+      }
+    } catch (err) {
+      console.error("Failed to load vendors:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchVendors();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, statusFilter]);
 
   const columns: ColumnDef<VendorRow>[] = [
     {
@@ -42,8 +67,15 @@ export default function VendorsPage() {
       header: "Vendor Name",
       render: (row) => (
         <div>
-          <span className="font-semibold text-navy-900 block">{row.name}</span>
-          <span className="text-[10px] text-content-muted">Owner: {row.owner}</span>
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-navy-900 block">{row.name}</span>
+            {row.is_sensitive && (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-50 text-amber-800 border border-amber-200">
+                <ShieldAlert className="w-3 h-3 text-amber-600" /> Sensitive
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] text-content-muted">State: {row.state_code}</span>
         </div>
       ),
     },
@@ -60,44 +92,46 @@ export default function VendorsPage() {
     {
       key: "status",
       header: "Status",
-      render: (row) => (
-        <StatusPill status="ok" label={row.status} size="sm" />
-      ),
+      render: (row) => {
+        const pillStatus = row.status === "active" ? "ok" : row.status === "blocked" ? "bad" : "warn";
+        return <StatusPill status={pillStatus} label={row.status} size="sm" />;
+      },
     },
     {
-      key: "filingFrequency",
+      key: "filing_frequency",
       header: "Filing",
       render: (row) => (
         <span className="text-xs uppercase font-medium text-content-muted">
-          {row.filingFrequency}
+          {row.filing_frequency}
         </span>
       ),
     },
     {
-      key: "language",
-      header: "Language",
+      key: "preferred_language",
+      header: "Lang",
       render: (row) => (
-        <span className="font-mono text-xs uppercase bg-brand-50 px-2 py-0.5 rounded text-brand-700">
-          {row.language}
+        <span className="font-mono text-xs uppercase bg-brand-50 px-2 py-0.5 rounded text-brand-700 font-semibold">
+          {row.preferred_language}
         </span>
       ),
     },
     {
-      key: "reliabilityScore",
-      header: "Reliability",
-      render: (row) => (
-        <div className="flex items-center gap-1.5">
-          <div className="w-12 bg-surface-border rounded-full h-1.5 overflow-hidden">
-            <div
-              className="bg-brand-600 h-full rounded-full"
-              style={{ width: `${row.reliabilityScore}%` }}
-            />
-          </div>
-          <span className="text-xs font-bold tabular-nums text-navy-900">
-            {row.reliabilityScore}%
+      key: "contact_status",
+      header: "Contact State",
+      render: (row) => {
+        if (row.contact_status === "no_valid_contact") {
+          return (
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-status-critical bg-status-critical/10 px-2 py-0.5 rounded">
+              <AlertTriangle className="w-3 h-3" /> No Contact
+            </span>
+          );
+        }
+        return (
+          <span className="text-xs text-content-muted">
+            {row.contacts_count} contact{row.contacts_count !== 1 ? "s" : ""}
           </span>
-        </div>
-      ),
+        );
+      },
     },
     {
       key: "actions",
@@ -138,7 +172,13 @@ export default function VendorsPage() {
           searchPlaceholder="Search by vendor name, GSTIN, or PAN..."
         />
 
-        <DataTable columns={columns} data={filtered} keyField="id" selectable />
+        {loading ? (
+          <div className="rounded-xl border border-surface-border bg-surface-card p-12 text-center text-sm text-content-muted">
+            Loading vendors directory...
+          </div>
+        ) : (
+          <DataTable columns={columns} data={vendors} keyField="id" selectable />
+        )}
       </div>
     </AppShell>
   );

@@ -1,4 +1,5 @@
 """
+AUTO-GENERATED from config/permissions.json. DO NOT EDIT DIRECTLY.
 Single-source RBAC enforcement per Section 7.3 of MASTER.md.
 """
 
@@ -22,6 +23,7 @@ PermissionAction = Literal[
     "proof_view",
     "proof_download",
     "reports_view",
+    "dashboard_view",
     "audit_view",
     "platform_console",
 ]
@@ -33,37 +35,60 @@ def check_permission(
     is_designated_approver: bool = False,
     is_assigned_vendor: bool = False,
 ) -> bool:
+    """Evaluate whether a role has permission to execute an action."""
+    if role == "platform_admin":
+        return action == "platform_console"
+
     if role == "admin":
-        return True
+        return action != "platform_console"
 
-    if action in ("company_settings", "rules_edit"):
-        return role == "admin"
+    if action == "company_settings":
+        return False
 
-    if action in ("templates_edit", "uploads_reconcile", "campaigns_start", "proof_download"):
-        return role in ("admin", "accounts")
+    if action == "templates_edit":
+        return role == "accounts"
 
-    if action in ("review_decisions", "reports_view"):
-        return True
+    if action == "rules_edit":
+        return False
+
+    if action == "uploads_reconcile":
+        return role == "accounts"
+
+    if action == "review_decisions":
+        return role == "accounts" or role == "purchase" or role == "viewer"
 
     if action == "vendors_manage":
-        return role != "viewer"
+        return role == "accounts" or role == "purchase" or role == "viewer"
+
+    if action == "campaigns_start":
+        return role == "accounts"
 
     if action == "tasks_approve":
-        return role == "admin" or (role == "accounts" and is_designated_approver)
+        return role == "accounts" and is_designated_approver
 
-    if action in ("case_override", "inbox_reply"):
-        if role in ("admin", "accounts"):
-            return True
-        return role == "purchase" and is_assigned_vendor
+    if action == "case_override":
+        return role == "accounts" or (role == "purchase" and is_assigned_vendor)
+
+    if action == "inbox_reply":
+        return role == "accounts" or (role == "purchase" and is_assigned_vendor) or role == "viewer"
 
     if action == "proof_view":
-        return True
+        return role == "accounts" or (role == "purchase" and is_assigned_vendor) or role == "viewer"
+
+    if action == "proof_download":
+        return role == "accounts"
+
+    if action == "reports_view":
+        return role == "accounts" or role == "purchase" or role == "viewer"
+
+    if action == "dashboard_view":
+        return role == "accounts" or role == "purchase" or role == "viewer"
 
     if action == "audit_view":
-        return role in ("admin", "viewer")
+        return role == "viewer"
 
     if action == "platform_console":
-        return role == "platform_admin"
+        return False
 
     return False
 
@@ -74,5 +99,6 @@ def require_permission(
     is_designated_approver: bool = False,
     is_assigned_vendor: bool = False,
 ) -> None:
+    """Raise ForbiddenError if role lacks permission."""
     if not check_permission(role, action, is_designated_approver, is_assigned_vendor):
-        raise ForbiddenError(f"Action '{action}' is not permitted for role '{role}'")
+        raise ForbiddenError(f"Role '{role}' is not authorized to perform action '{action}'")

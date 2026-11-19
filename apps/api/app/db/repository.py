@@ -6,24 +6,15 @@ Enforces double-layer tenant isolation:
 """
 
 import uuid
-from dataclasses import dataclass
 from typing import Any, Generic, Optional, Sequence, Type, TypeVar
 
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.tenancy import TenantContext
 from app.db.base import Base
 
 ModelT = TypeVar("ModelT", bound=Base)
-
-
-@dataclass(frozen=True)
-class TenantContext:
-    """Carries active tenant and authenticated actor context."""
-
-    company_id: uuid.UUID
-    user_id: Optional[uuid.UUID] = None
-    role: Optional[str] = None
 
 
 class BaseRepository(Generic[ModelT]):

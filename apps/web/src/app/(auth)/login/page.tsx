@@ -3,30 +3,44 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Shield, Lock, Mail, ArrowRight, AlertCircle, Sparkles } from "lucide-react";
+import { Shield, Lock, Mail, ArrowRight, AlertCircle, Sparkles, KeyRound } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@acmeretail.in");
-  const [password, setPassword] = useState("••••••••••••");
+  const [email, setEmail] = useState("admin_a@acme.com");
+  const [password, setPassword] = useState("Password123!");
+  const [totpCode, setTotpCode] = useState("");
+  const [requiresTotp, setRequiresTotp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
-    setTimeout(() => {
-      setIsLoading(false);
-      router.push("/dashboard");
-    }, 600);
+
+    const res = await authService.login(email, password, requiresTotp ? totpCode : undefined);
+    setIsLoading(false);
+
+    if (res.requires_totp) {
+      setRequiresTotp(true);
+      setError(null);
+      return;
+    }
+
+    if (!res.success) {
+      setError(res.error || "Authentication failed");
+      return;
+    }
+
+    router.push("/dashboard");
   };
 
   return (
     <div className="flex min-h-screen">
       {/* Left Glass Hero Panel per Section 9.1 & 9.4 */}
       <div className="hidden lg:flex lg:w-1/2 bg-navy-900 text-white flex-col justify-between p-12 relative overflow-hidden">
-        {/* Subtle decorative glass glow */}
         <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-blue-600/30 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
 
@@ -74,9 +88,13 @@ export default function LoginPage() {
               </div>
               <span className="font-bold text-navy-900">7teen ITC</span>
             </div>
-            <h2 className="text-2xl font-bold text-navy-900">Sign in to your portal</h2>
+            <h2 className="text-2xl font-bold text-navy-900">
+              {requiresTotp ? "Two-Factor Authentication" : "Sign in to your portal"}
+            </h2>
             <p className="text-xs text-content-muted mt-1">
-              Enter your corporate credentials to access your GST workspace.
+              {requiresTotp
+                ? "Enter the 6-digit TOTP verification code from your authenticator app."
+                : "Enter your corporate credentials to access your GST workspace."}
             </p>
           </div>
 
@@ -88,56 +106,93 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-navy-900 mb-1.5">
-                Corporate Email Address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.in"
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-surface-border rounded-lg bg-surface-card focus:border-blue-600 outline-none"
-                />
-              </div>
-            </div>
+            {!requiresTotp ? (
+              <>
+                <div>
+                  <label className="block text-xs font-semibold text-navy-900 mb-1.5">
+                    Corporate Email Address
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.in"
+                      className="w-full pl-9 pr-3 py-2 text-xs border border-surface-border rounded-lg bg-surface-card focus:border-blue-600 outline-none"
+                    />
+                  </div>
+                </div>
 
-            <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="text-xs font-semibold text-navy-900">
-                  Password
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="text-xs font-semibold text-navy-900">
+                      Password
+                    </label>
+                    <Link
+                      href="/forgot"
+                      className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                    >
+                      Forgot password?
+                    </Link>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full pl-9 pr-3 py-2 text-xs border border-surface-border rounded-lg bg-surface-card focus:border-blue-600 outline-none"
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-navy-900 mb-1.5">
+                  6-Digit Authenticator Code (TOTP)
                 </label>
-                <Link
-                  href="/forgot"
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                >
-                  Forgot password?
-                </Link>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    autoFocus
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value)}
+                    placeholder="123456"
+                    className="w-full pl-9 pr-3 py-2 text-center text-sm tracking-widest font-mono font-bold border border-surface-border rounded-lg bg-surface-card focus:border-blue-600 outline-none"
+                  />
+                </div>
               </div>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-content-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full pl-9 pr-3 py-2 text-xs border border-surface-border rounded-lg bg-surface-card focus:border-blue-600 outline-none"
-                />
-              </div>
-            </div>
+            )}
 
             <button
               type="submit"
               disabled={isLoading}
               className="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-lg text-xs font-bold shadow-md shadow-blue-600/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
             >
-              {isLoading ? "Signing in..." : "Sign In to Workspace"}
+              {isLoading
+                ? "Verifying..."
+                : requiresTotp
+                ? "Verify 2FA & Sign In"
+                : "Sign In to Workspace"}
               <ArrowRight className="w-4 h-4" />
             </button>
+
+            {requiresTotp && (
+              <button
+                type="button"
+                onClick={() => setRequiresTotp(false)}
+                className="w-full py-1 text-center text-xs text-content-muted hover:text-navy-900 font-medium"
+              >
+                Back to credentials
+              </button>
+            )}
           </form>
 
           <div className="mt-6 pt-6 border-t border-surface-border flex items-center justify-between text-xs text-content-muted">

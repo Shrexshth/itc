@@ -27,8 +27,10 @@ import {
   Calendar,
   HelpCircle,
   Sparkles,
+  ShieldAlert,
 } from "lucide-react";
 import { Role, hasPermission, PermissionAction } from "@/lib/permissions";
+import { authService, UserProfile, ActiveCompany } from "@/lib/auth";
 
 interface NavItem {
   label: string;
@@ -105,7 +107,22 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [currentCompany, setCurrentCompany] = useState<ActiveCompany | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const user = authService.getUser();
+    const comp = authService.getActiveCompany();
+    if (user) setCurrentUser(user);
+    if (comp) setCurrentCompany(comp);
+  }, []);
+
+  const activeRole: Role = (currentUser?.role as Role) || userRole;
+  const activeUserName = currentUser?.name || userName;
+  const activeCompanyName = currentCompany?.name || companyName;
+  const activeGstin = currentCompany?.gstin || "27AABCA1234Z1Z9";
+  const isImpersonating = Boolean(currentUser?.is_impersonating);
 
   // Keyboard navigation shortcuts per Section 9.2:
   // "/" focuses search, "g" then "d" navigates to dashboard, "?" shows shortcuts, Esc closes panels
@@ -173,10 +190,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1">
-                  <span className="truncate text-xs font-semibold text-white">{companyName}</span>
+                  <span className="truncate text-xs font-semibold text-white">{activeCompanyName}</span>
                   <ChevronDown className="h-3.5 w-3.5 text-white/60 flex-shrink-0" />
                 </div>
-                <span className="text-[10px] text-white/50 block truncate">GSTIN: 27AABCA1234Z1Z9</span>
+                <span className="text-[10px] text-white/50 block truncate">GSTIN: {activeGstin}</span>
               </div>
             )}
           </div>
@@ -202,7 +219,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           {navGroups.map((group) => {
             const visibleItems = group.items.filter((item) => {
               if (!item.permission) return true;
-              return hasPermission(userRole, item.permission);
+              return hasPermission(activeRole, item.permission);
             });
 
             if (visibleItems.length === 0) return null;
@@ -255,18 +272,23 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="border-t border-white/10 p-3">
           <div className="flex items-center gap-3 rounded-lg bg-white/5 p-2">
             <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 font-medium text-xs text-white">
-              {userName.split(" ").map((n) => n[0]).join("")}
+              {activeUserName.split(" ").map((n) => n[0]).join("")}
             </div>
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-medium text-white">{userName}</div>
-                <div className="text-[10px] capitalize text-white/50">{userRole}</div>
+                <div className="truncate text-xs font-medium text-white">{activeUserName}</div>
+                <div className="text-[10px] capitalize text-white/50">{activeRole}</div>
               </div>
             )}
             {!collapsed && (
-              <Link href="/login" className="text-white/40 hover:text-white p-1 rounded" title="Sign out" aria-label="Sign out">
+              <button
+                onClick={() => authService.logout()}
+                className="text-white/40 hover:text-white p-1 rounded"
+                title="Sign out"
+                aria-label="Sign out"
+              >
                 <LogOut className="h-4 w-4" />
-              </Link>
+              </button>
             )}
           </div>
         </div>
@@ -274,6 +296,25 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col overflow-hidden">
+        {/* Impersonation Banner (Case A08) */}
+        {isImpersonating && (
+          <div className="bg-amber-500 text-navy-900 px-4 py-2 text-xs font-semibold flex items-center justify-between border-b border-amber-600 shadow-sm z-20">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="w-4 h-4 text-navy-900 flex-shrink-0" />
+              <span>
+                <strong>Platform Impersonation (Case A08):</strong>{" "}
+                {currentUser?.impersonation_reason || "Administrative review session in read-only mode"}
+              </span>
+            </div>
+            <button
+              onClick={() => authService.logout()}
+              className="px-2.5 py-1 rounded bg-navy-900 text-white text-[11px] font-bold hover:bg-navy-800 transition-colors"
+            >
+              Exit Impersonation
+            </button>
+          </div>
+        )}
+
         {/* Top Bar */}
         <header className="flex h-16 items-center justify-between border-b border-surface-border bg-surface-card px-4 lg:px-6 z-10">
           <div className="flex items-center gap-3">

@@ -68,6 +68,26 @@ class ValidationError(APIError):
         super().__init__(code="VALIDATION_ERROR", message=message, status_code=422, details=details)
 
 
+class BadRequestError(APIError):
+    def __init__(
+        self,
+        message: str = "Bad request",
+        details: Optional[Dict[str, Any]] = None,
+    ):
+        super().__init__(code="BAD_REQUEST", message=message, status_code=400, details=details)
+
+
+class PreconditionFailedError(APIError):
+    def __init__(
+        self,
+        message: str = "Precondition failed",
+        details: Optional[Dict[str, Any]] = None,
+    ):
+        super().__init__(
+            code="PRECONDITION_FAILED", message=message, status_code=412, details=details
+        )
+
+
 class RateLimitExceededError(APIError):
     def __init__(self, message: str = "Rate limit exceeded", retry_after: int = 60):
         super().__init__(
@@ -76,13 +96,18 @@ class RateLimitExceededError(APIError):
             status_code=429,
             details={"retry_after": retry_after},
         )
+        self.retry_after = retry_after
 
 
 async def api_error_handler(request: Request, exc: Exception) -> Response:
     request_id = getattr(request.state, "request_id", "unknown")
     if isinstance(exc, APIError):
+        headers = {}
+        if isinstance(exc, RateLimitExceededError):
+            headers["Retry-After"] = str(exc.retry_after)
         return JSONResponse(
             status_code=exc.status_code,
+            headers=headers,
             content={
                 "error": {
                     "code": exc.code,

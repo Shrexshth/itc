@@ -1,8 +1,9 @@
 /**
+ * AUTO-GENERATED from config/permissions.json. DO NOT EDIT DIRECTLY.
  * Single-source RBAC client enforcement per Section 7.3 of MASTER.md.
  */
 
-export type Role = "admin" | "accounts" | "purchase" | "viewer" | "platform_admin";
+export type Role = 'admin' | 'accounts' | 'purchase' | 'viewer' | 'platform_admin';
 
 export type PermissionAction =
   | "company_settings"
@@ -18,8 +19,10 @@ export type PermissionAction =
   | "proof_view"
   | "proof_download"
   | "reports_view"
+  | "dashboard_view"
   | "audit_view"
-  | "platform_console";
+  | "platform_console"
+;
 
 export interface PermissionContext {
   isDesignatedApprover?: boolean;
@@ -31,43 +34,62 @@ export function hasPermission(
   action: PermissionAction,
   ctx?: PermissionContext
 ): boolean {
-  if (role === "admin") return true;
+  if (role === "platform_admin") {
+    return action === "platform_console";
+  }
+
+  if (role === "admin") {
+    return action !== "platform_console";
+  }
 
   switch (action) {
     case "company_settings":
-    case "rules_edit":
-      return false; // Only admin can access these; admin already returned true
+      return false;
 
     case "templates_edit":
+      return role === "accounts";
+
+    case "rules_edit":
+      return false;
+
     case "uploads_reconcile":
-    case "campaigns_start":
-    case "proof_download":
       return role === "accounts";
 
     case "review_decisions":
-    case "reports_view":
-      return true; // all roles can at least view
+      return role === "accounts" || role === "purchase" || role === "viewer";
 
     case "vendors_manage":
-      return role !== "viewer";
+      return role === "accounts" || role === "purchase" || role === "viewer";
+
+    case "campaigns_start":
+      return role === "accounts";
 
     case "tasks_approve":
-      return role === "accounts" && !!ctx?.isDesignatedApprover;
+      return (role === "accounts" && !!ctx?.isDesignatedApprover);
 
     case "case_override":
+      return role === "accounts" || (role === "purchase" && !!ctx?.isAssignedVendor);
+
     case "inbox_reply":
-      if (role === "accounts") return true;
-      if (role === "purchase" && ctx?.isAssignedVendor) return true;
-      return false;
+      return role === "accounts" || (role === "purchase" && !!ctx?.isAssignedVendor) || role === "viewer";
 
     case "proof_view":
-      return true;
+      return role === "accounts" || (role === "purchase" && !!ctx?.isAssignedVendor) || role === "viewer";
+
+    case "proof_download":
+      return role === "accounts";
+
+    case "reports_view":
+      return role === "accounts" || role === "purchase" || role === "viewer";
+
+    case "dashboard_view":
+      return role === "accounts" || role === "purchase" || role === "viewer";
 
     case "audit_view":
       return role === "viewer";
 
     case "platform_console":
-      return role === "platform_admin";
+      return false;
 
     default:
       return false;

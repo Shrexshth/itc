@@ -1,0 +1,140 @@
+{
+  "description": "Single source of truth for Role-Based Access Control (RBAC) per Section 7.3 of MASTER.md",
+  "roles": [
+    "admin",
+    "accounts",
+    "purchase",
+    "viewer",
+    "platform_admin"
+  ],
+  "matrix": {
+    "company_settings": {
+      "description": "Company settings, team, integrations, plan",
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "templates_edit": {
+      "description": "Templates (edit, submit)",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "rules_edit": {
+      "description": "Rules, holidays, alert settings",
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "uploads_reconcile": {
+      "description": "Upload files, run reconciliation",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "review_decisions": {
+      "description": "Review decisions",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "read",
+      "viewer": "read",
+      "platform_admin": "no"
+    },
+    "vendors_manage": {
+      "description": "Vendors create/edit, contacts, consents",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "yes",
+      "viewer": "read_masked",
+      "platform_admin": "no"
+    },
+    "campaigns_start": {
+      "description": "Start or undo campaign",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "tasks_approve": {
+      "description": "Approve tasks",
+      "admin": "yes",
+      "accounts": "designated_approvers",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "case_override": {
+      "description": "Pause, resume, takeover, override status",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_vendors",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "inbox_reply": {
+      "description": "Inbox read and reply",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_vendors",
+      "viewer": "read",
+      "platform_admin": "no"
+    },
+    "proof_view": {
+      "description": "Proof: view cards and transcripts",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "assigned_vendors",
+      "viewer": "read",
+      "platform_admin": "no"
+    },
+    "proof_download": {
+      "description": "Proof: download recordings, evidence packs",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "no"
+    },
+    "reports_view": {
+      "description": "Reports and dashboard",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "yes",
+      "viewer": "yes",
+      "platform_admin": "no"
+    },
+    "dashboard_view": {
+      "description": "Dashboard overview and statistics",
+      "admin": "yes",
+      "accounts": "yes",
+      "purchase": "yes",
+      "viewer": "yes",
+      "platform_admin": "no"
+    },
+    "audit_view": {
+      "description": "Audit log",
+      "admin": "yes",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "read",
+      "platform_admin": "no"
+    },
+    "platform_console": {
+      "description": "Platform console",
+      "admin": "no",
+      "accounts": "no",
+      "purchase": "no",
+      "viewer": "no",
+      "platform_admin": "yes"
+    }
+  }
+}

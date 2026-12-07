@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -13,76 +13,138 @@ import {
   Ban,
   RotateCcw,
   Sparkles,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
+import { authService } from "@/lib/auth";
+
+interface InvoiceSnap {
+  id: string;
+  gstin: string;
+  pan: string;
+  inv_no_raw: string;
+  inv_no_norm: string;
+  inv_date: string;
+  taxable: string;
+  igst: string;
+  cgst: string;
+  sgst: string;
+  cess: string;
+  total: string;
+}
+
+interface ReviewPair {
+  id: string;
+  run_id: string;
+  category: string;
+  reasons: string[];
+  score: string | null;
+  review_status: string;
+  vendor_name: string | null;
+  books_invoice: InvoiceSnap | null;
+  gstr2b_invoice: InvoiceSnap | null;
+}
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function ReviewQueuePage() {
+  const [pairs, setPairs] = useState<ReviewPair[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [lastDecisionResultId, setLastDecisionResultId] = useState<string | null>(null);
   const [lastAction, setLastAction] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const samplePairs = [
-    {
-      id: "pair_01",
-      vendorName: "Apex Packaging Industries",
-      gstin: "27AAACA4433P1Z1",
-      confidence: 0.88,
-      reason: "Invoice number format variation: Books has 'AP/INV/044', GSTR-2B reports '44'. Taxable amounts match exactly.",
-      books: {
-        invoiceNo: "AP/INV/044",
-        date: "10-11-2026",
-        taxable: 450000.0,
-        igst: 81000.0,
-        cgst: 0.0,
-        sgst: 0.0,
-        total: 531000.0,
-      },
-      gstr2b: {
-        invoiceNo: "44",
-        date: "10-11-2026",
-        taxable: 450000.0,
-        igst: 81000.0,
-        cgst: 0.0,
-        sgst: 0.0,
-        total: 531000.0,
-      },
-    },
-    {
-      id: "pair_02",
-      vendorName: "Delta Industrial Supplies",
-      gstin: "27AAACD8877L1Z3",
-      confidence: 0.95,
-      reason: "Tax Head Mismatch (R04): Same gross total (₹2,36,000), but Books posted under IGST while 2B reflects CGST+SGST.",
-      books: {
-        invoiceNo: "DIS-2026-11",
-        date: "02-11-2026",
-        taxable: 200000.0,
-        igst: 36000.0,
-        cgst: 0.0,
-        sgst: 0.0,
-        total: 236000.0,
-      },
-      gstr2b: {
-        invoiceNo: "DIS-2026-11",
-        date: "02-11-2026",
-        taxable: 200000.0,
-        igst: 0.0,
-        cgst: 18000.0,
-        sgst: 18000.0,
-        total: 236000.0,
-      },
-    },
-  ];
-
-  const current = samplePairs[currentIndex] || samplePairs[0];
-
-  const handleDecision = (decision: string) => {
-    setLastAction(`Marked as ${decision} (Case R33 - Decision persists)`);
-    if (currentIndex < samplePairs.length - 1) {
-      setCurrentIndex(currentIndex + 1);
+  const loadQueue = useCallback(async () => {
+    setLoading(true);
+    try {
+      const headers = authService.getAuthHeaders();
+      const res = await fetch(`${API_BASE_URL}/api/v1/recon/review`, { headers });
+      if (res.ok) {
+        const data: ReviewPair[] = await res.json();
+        setPairs(data);
+        setCurrentIndex(0);
+      }
+    } catch (err) {
+      console.error("Failed to fetch review queue:", err);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    loadQueue();
+  }, [loadQueue]);
+
+  const current = pairs[currentIndex];
+
+  const handleDecision = useCallback(
+    async (decision: "match" | "not_match" | "duplicate" | "cancelled") => {
+      if (!current || submitting) return;
+      setSubmitting(true);
+      setErrorMsg(null);
+      try {
+        const headers = authService.getAuthHeaders();
+        const res = await fetch(`${API_BASE_URL}/api/v1/recon/results/${current.id}/decision`, {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({ decision }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: "Decision failed" }));
+          throw new Error(err.detail || "Decision failed");
+        }
+        setLastDecisionResultId(current.id);
+        setLastAction(`Marked as ${decision} (Case R33 - Persisted & Audited)`);
+        setPairs((prev) => prev.filter((p) => p.id !== current.id));
+        setCurrentIndex((idx) => Math.max(0, Math.min(idx, pairs.length - 2)));
+      } catch (err: any) {
+        setErrorMsg(err.message || "Failed to save decision");
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [current, submitting, pairs.length]
+  );
+
+  const handleUndo = useCallback(async () => {
+    if (!lastDecisionResultId || submitting) return;
+    setSubmitting(true);
+    try {
+      const headers = authService.getAuthHeaders();
+      const res = await fetch(
+        `${API_BASE_URL}/api/v1/recon/results/${lastDecisionResultId}/undo`,
+        { method: "POST", headers }
+      );
+      if (res.ok) {
+        setLastAction(null);
+        setLastDecisionResultId(null);
+        await loadQueue();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }, [lastDecisionResultId, submitting, loadQueue]);
+
+  // Keyboard shortcuts: C=Confirm, N=Not a match, D=Duplicate, X=Cancelled, Z=Undo, Arrows
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const key = e.key.toLowerCase();
+      if (key === "c") handleDecision("match");
+      else if (key === "n") handleDecision("not_match");
+      else if (key === "d") handleDecision("duplicate");
+      else if (key === "x") handleDecision("cancelled");
+      else if (key === "z") handleUndo();
+      else if (e.key === "ArrowLeft") setCurrentIndex((i) => Math.max(0, i - 1));
+      else if (e.key === "ArrowRight") setCurrentIndex((i) => Math.min(pairs.length - 1, i + 1));
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleDecision, handleUndo, pairs.length]);
 
   return (
     <AppShell>
@@ -94,172 +156,242 @@ export default function ReviewQueuePage() {
             <div className="flex items-center gap-2 text-xs bg-status-ok/10 text-status-ok border border-status-ok/20 px-3 py-1.5 rounded-md">
               <span>{lastAction}</span>
               <button
-                onClick={() => setLastAction(null)}
+                type="button"
+                onClick={handleUndo}
                 className="underline hover:text-navy-900 ml-1 inline-flex items-center gap-0.5"
               >
-                <RotateCcw className="w-3 h-3" /> Undo
+                <RotateCcw className="w-3 h-3" /> Undo (Z)
               </button>
             </div>
           )
         }
       />
 
-      {/* Side-by-side Review Card */}
-      <div className="rounded-xl bg-surface-card border border-surface-border shadow-sm overflow-hidden mb-6">
-        {/* Header bar */}
-        <div className="p-4 bg-surface-bg border-b border-surface-border flex items-center justify-between">
-          <div>
-            <span className="text-xs font-bold text-navy-900 block">{current.vendorName}</span>
-            <span className="text-[11px] font-mono text-content-muted">GSTIN: {current.gstin}</span>
-          </div>
+      {errorMsg && (
+        <div className="mb-4 p-3 rounded-lg bg-status-bad/10 border border-status-bad/30 text-status-bad text-xs">
+          {errorMsg}
+        </div>
+      )}
 
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-100">
-              <Sparkles className="w-3.5 h-3.5" />
-              {(current.confidence * 100).toFixed(0)}% Match Confidence
+      {loading ? (
+        <div className="py-16 flex items-center justify-center text-xs text-content-muted gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" /> Loading review queue...
+        </div>
+      ) : !current ? (
+        <div className="rounded-xl bg-surface-card border border-surface-border p-12 text-center">
+          <CheckCircle2 className="w-10 h-10 text-status-ok mx-auto mb-3" />
+          <h3 className="text-sm font-bold text-navy-900">Review Queue Empty</h3>
+          <p className="text-xs text-content-muted mt-1">
+            All probable and mismatch pairs have been reviewed.
+          </p>
+          <Link
+            href="/reconciliation/latest"
+            className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-brand-600 text-white hover:bg-brand-700"
+          >
+            View Reconciliation Results
+          </Link>
+        </div>
+      ) : (
+        <>
+          {/* Progress Bar */}
+          <div className="flex items-center justify-between mb-4 text-xs text-content-muted">
+            <span>
+              Reviewing pair{" "}
+              <strong className="text-navy-900">
+                {currentIndex + 1} of {pairs.length}
+              </strong>
             </span>
-            <span className="text-xs text-content-muted font-medium">
-              Pair {currentIndex + 1} of {samplePairs.length}
-            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentIndex === 0}
+                onClick={() => setCurrentIndex(currentIndex - 1)}
+                className="p-1.5 rounded border border-surface-border bg-surface-card hover:bg-surface-bg disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={currentIndex >= pairs.length - 1}
+                onClick={() => setCurrentIndex(currentIndex + 1)}
+                className="p-1.5 rounded border border-surface-border bg-surface-card hover:bg-surface-bg disabled:opacity-40"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </div>
 
-        {/* AI Difference Analysis */}
-        <div className="p-4 bg-brand-50/40 border-b border-brand-100 text-xs text-brand-700 flex items-start gap-2">
-          <Sparkles className="w-4 h-4 text-brand-600 flex-shrink-0 mt-0.5" />
-          <span>{current.reason}</span>
-        </div>
+          {/* Main Comparison Card */}
+          <div className="rounded-xl bg-surface-card border border-surface-border shadow-sm overflow-hidden">
+            <div className="p-4 lg:p-6 bg-surface-bg border-b border-surface-border flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-navy-900">
+                    {current.vendor_name || current.books_invoice?.gstin || current.gstr2b_invoice?.gstin}
+                  </h2>
+                  <span className="font-mono text-xs text-content-muted">
+                    {current.books_invoice?.gstin || current.gstr2b_invoice?.gstin}
+                  </span>
+                </div>
+                <p className="text-xs text-content-muted mt-1 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-brand-600" />
+                  <span>
+                    Category: <strong>{current.category}</strong> &bull; Reasons:{" "}
+                    {current.reasons.join(", ") || "none"}
+                  </span>
+                </p>
+              </div>
+              <StatusPill
+                status={current.score && Number(current.score) >= 0.9 ? "ok" : "warn"}
+                label={`Score: ${current.score ? (Number(current.score) * 100).toFixed(0) : 0}%`}
+              />
+            </div>
 
-        {/* Side-by-Side Comparison Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-surface-border">
-          {/* Books Entry */}
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-navy-900 uppercase tracking-wider">
-                Tally Purchase Register (Books)
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-surface-border">
+              {/* Left: Books */}
+              <div className="p-5 lg:p-6">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-navy-900">
+                    Your Purchase Books
+                  </span>
+                  <span className="text-[11px] font-mono bg-surface-bg px-2 py-0.5 rounded text-content-muted">
+                    Tally / Ledger
+                  </span>
+                </div>
+                {current.books_invoice ? (
+                  <div className="space-y-3 text-xs">
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Invoice Number</span>
+                      <span
+                        className={`font-mono font-bold ${
+                          current.books_invoice.inv_no_raw !== current.gstr2b_invoice?.inv_no_raw
+                            ? "text-status-warn bg-status-warn/10 px-1.5 rounded"
+                            : "text-navy-900"
+                        }`}
+                      >
+                        {current.books_invoice.inv_no_raw}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Invoice Date</span>
+                      <span className="tabular-nums font-medium">{current.books_invoice.inv_date}</span>
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Taxable Value</span>
+                      <Money amount={Number(current.books_invoice.taxable)} className="font-semibold" />
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">IGST / CGST / SGST</span>
+                      <span className="tabular-nums">
+                        <Money amount={Number(current.books_invoice.igst)} /> /{" "}
+                        <Money amount={Number(current.books_invoice.cgst)} /> /{" "}
+                        <Money amount={Number(current.books_invoice.sgst)} />
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-1.5 font-bold text-navy-900">
+                      <span>Gross Total</span>
+                      <Money amount={Number(current.books_invoice.total)} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-content-muted">No Books invoice linked.</p>
+                )}
+              </div>
+
+              {/* Right: GSTR-2B */}
+              <div className="p-5 lg:p-6 bg-surface-bg/30">
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
+                    GSTR-2B Portal Statement
+                  </span>
+                  <span className="text-[11px] font-mono bg-brand-50 px-2 py-0.5 rounded text-brand-700">
+                    GSTN Auto-Drafted
+                  </span>
+                </div>
+                {current.gstr2b_invoice ? (
+                  <div className="space-y-3 text-xs">
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Invoice Number</span>
+                      <span
+                        className={`font-mono font-bold ${
+                          current.books_invoice?.inv_no_raw !== current.gstr2b_invoice.inv_no_raw
+                            ? "text-status-warn bg-status-warn/10 px-1.5 rounded"
+                            : "text-navy-900"
+                        }`}
+                      >
+                        {current.gstr2b_invoice.inv_no_raw}
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Invoice Date</span>
+                      <span className="tabular-nums font-medium">{current.gstr2b_invoice.inv_date}</span>
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">Taxable Value</span>
+                      <Money amount={Number(current.gstr2b_invoice.taxable)} className="font-semibold" />
+                    </div>
+                    <div className="flex justify-between py-1.5 border-b border-surface-border">
+                      <span className="text-content-muted">IGST / CGST / SGST</span>
+                      <span className="tabular-nums">
+                        <Money amount={Number(current.gstr2b_invoice.igst)} /> /{" "}
+                        <Money amount={Number(current.gstr2b_invoice.cgst)} /> /{" "}
+                        <Money amount={Number(current.gstr2b_invoice.sgst)} />
+                      </span>
+                    </div>
+                    <div className="flex justify-between py-1.5 font-bold text-navy-900">
+                      <span>Gross Total</span>
+                      <Money amount={Number(current.gstr2b_invoice.total)} />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-content-muted">No GSTR-2B invoice linked.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Action Bar */}
+            <div className="p-4 lg:p-6 bg-surface-bg border-t border-surface-border flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDecision("match")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-status-ok text-white hover:bg-status-ok/90 shadow-sm disabled:opacity-50"
+                >
+                  <Check className="w-3.5 h-3.5" /> Confirm Match (C)
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDecision("not_match")}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-md bg-status-bad text-white hover:bg-status-bad/90 shadow-sm disabled:opacity-50"
+                >
+                  <X className="w-3.5 h-3.5" /> Not a Match (N)
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDecision("duplicate")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-surface-border bg-surface-card text-navy-900 hover:bg-surface-bg disabled:opacity-50"
+                >
+                  <Copy className="w-3.5 h-3.5" /> Duplicate (D)
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDecision("cancelled")}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-surface-border bg-surface-card text-navy-900 hover:bg-surface-bg disabled:opacity-50"
+                >
+                  <Ban className="w-3.5 h-3.5" /> Cancelled (X)
+                </button>
+              </div>
+              <span className="text-[11px] text-content-muted">
+                Shortcuts: C, N, D, X, Z (Undo), &larr; / &rarr;
               </span>
-              <StatusPill status="idle" label="Your Books" size="sm" />
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Invoice Number</span>
-                <span className="font-mono font-bold text-navy-900 bg-brand-50 px-2 py-0.5 rounded">
-                  {current.books.invoiceNo}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Invoice Date</span>
-                <span className="tabular-nums font-medium">{current.books.date}</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Taxable Value</span>
-                <Money amount={current.books.taxable} />
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">IGST</span>
-                <Money amount={current.books.igst} />
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">CGST + SGST</span>
-                <Money amount={current.books.cgst + current.books.sgst} />
-              </div>
-              <div className="flex justify-between py-1.5 font-bold text-navy-900">
-                <span>Total Amount</span>
-                <Money amount={current.books.total} className="text-sm" />
-              </div>
             </div>
           </div>
-
-          {/* GSTR-2B Counterpart */}
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-navy-900 uppercase tracking-wider">
-                GSTR-2B Statement (Portal)
-              </span>
-              <StatusPill status="ok" label="Supplier Return" size="sm" />
-            </div>
-
-            <div className="space-y-2.5 text-xs">
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Invoice Number</span>
-                <span className="font-mono font-bold text-navy-900 bg-brand-50 px-2 py-0.5 rounded">
-                  {current.gstr2b.invoiceNo}
-                </span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Invoice Date</span>
-                <span className="tabular-nums font-medium">{current.gstr2b.date}</span>
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">Taxable Value</span>
-                <Money amount={current.gstr2b.taxable} />
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">IGST</span>
-                <Money amount={current.gstr2b.igst} />
-              </div>
-              <div className="flex justify-between py-1 border-b border-surface-border">
-                <span className="text-content-muted">CGST + SGST</span>
-                <Money amount={current.gstr2b.cgst + current.gstr2b.sgst} />
-              </div>
-              <div className="flex justify-between py-1.5 font-bold text-navy-900">
-                <span>Total Amount</span>
-                <Money amount={current.gstr2b.total} className="text-sm" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Review Action Buttons */}
-        <div className="p-4 bg-surface-bg border-t border-surface-border flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleDecision("match")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-status-ok hover:bg-status-ok/90 text-white rounded-md text-xs font-bold shadow-xs transition-colors"
-            >
-              <Check className="w-4 h-4" /> Confirm Match (1)
-            </button>
-            <button
-              onClick={() => handleDecision("not_match")}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-surface-card border border-surface-border text-navy-900 hover:bg-surface-bg rounded-md text-xs font-semibold shadow-xs transition-colors"
-            >
-              <X className="w-4 h-4 text-status-bad" /> Not a Match (2)
-            </button>
-            <button
-              onClick={() => handleDecision("duplicate")}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-surface-card border border-surface-border text-content-muted hover:bg-surface-bg rounded-md text-xs font-medium transition-colors"
-            >
-              <Copy className="w-3.5 h-3.5" /> Duplicate (3)
-            </button>
-            <button
-              onClick={() => handleDecision("cancelled")}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-surface-card border border-surface-border text-content-muted hover:bg-surface-bg rounded-md text-xs font-medium transition-colors"
-            >
-              <Ban className="w-3.5 h-3.5" /> Cancelled in Books (4)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-xs text-content-muted">
-            <button
-              disabled={currentIndex <= 0}
-              onClick={() => setCurrentIndex(currentIndex - 1)}
-              aria-label="Previous item"
-              className="p-1 rounded border border-surface-border bg-surface-card text-content-muted hover:bg-surface-bg disabled:opacity-40"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              disabled={currentIndex >= samplePairs.length - 1}
-              onClick={() => setCurrentIndex(currentIndex + 1)}
-              aria-label="Next item"
-              className="p-1 rounded border border-surface-border bg-surface-card text-content-muted hover:bg-surface-bg disabled:opacity-40"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </AppShell>
   );
 }

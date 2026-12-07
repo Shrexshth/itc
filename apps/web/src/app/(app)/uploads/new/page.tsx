@@ -191,6 +191,28 @@ export default function NewUploadWizardPage() {
         throw new Error(err.detail || "Failed to parse upload");
       }
 
+      const reconRes = await fetch(`${API_BASE_URL}/api/v1/recon/runs`, {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          period,
+          books_upload_id: kind === "books" ? uploadId : undefined,
+          gstr2b_upload_id: kind === "gstr2b" ? uploadId : undefined,
+          dry_run: dryRun,
+        }),
+      });
+
+      if (reconRes.ok) {
+        const runData = await reconRes.json();
+        if (!dryRun && runData.id) {
+          router.push(`/reconciliation/${runData.id}`);
+          return;
+        }
+      }
+
       router.push("/uploads");
     } catch (err: any) {
       setErrorMsg(err.message || "Failed to commit upload");

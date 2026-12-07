@@ -729,6 +729,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recon/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recon Runs */
+        get: operations["list_recon_runs_api_v1_recon_runs_get"];
+        put?: never;
+        /**
+         * Create Recon Run
+         * @description Launch a reconciliation run (or dry-run preview if dry_run=true per R40).
+         */
+        post: operations["create_recon_run_api_v1_recon_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recon Run */
+        get: operations["get_recon_run_api_v1_recon_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/runs/{run_id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Recon Run Diff
+         * @description R34: Version diff between this run and the immediately preceding run for the same period.
+         */
+        get: operations["get_recon_run_diff_api_v1_recon_runs__run_id__diff_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/runs/{run_id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Recon Results
+         * @description Server-side paginated & filtered reconciliation results (R36).
+         */
+        get: operations["list_recon_results_api_v1_recon_runs__run_id__results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Review Queue
+         * @description Returns probable/mismatch pairs needing review (or from specified run).
+         */
+        get: operations["get_review_queue_api_v1_recon_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/results/{result_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Recon Decision
+         * @description R33: Persist human decision (match, not_match, duplicate, cancelled) with audit log.
+         */
+        post: operations["submit_recon_decision_api_v1_recon_results__result_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/results/{result_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Recon Decision
+         * @description Undo a previously submitted review decision and revert status to pending.
+         */
+        post: operations["undo_recon_decision_api_v1_recon_results__result_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recon/runs/{run_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Recon Results Xlsx
+         * @description Export reconciliation results as .xlsx with U15 formula injection protection.
+         */
+        get: operations["export_recon_results_xlsx_api_v1_recon_runs__run_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1071,6 +1229,246 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ReconDecisionIn */
+        ReconDecisionIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "match" | "not_match" | "duplicate" | "cancelled";
+            /** Reason */
+            reason?: string | null;
+        };
+        /** ReconDecisionOut */
+        ReconDecisionOut: {
+            /**
+             * Result Id
+             * Format: uuid
+             */
+            result_id: string;
+            /** Decision */
+            decision: string;
+            /** Review Status */
+            review_status: string;
+            /** Decision Id */
+            decision_id?: string | null;
+            /**
+             * Persisted
+             * @default true
+             */
+            persisted: boolean;
+        };
+        /** ReconDiffOut */
+        ReconDiffOut: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Previous Run Id */
+            previous_run_id?: string | null;
+            /** Current 2B Version */
+            current_2b_version?: number | null;
+            /** Previous 2B Version */
+            previous_2b_version?: number | null;
+            /**
+             * Newly Matched
+             * @default 0
+             */
+            newly_matched: number;
+            /**
+             * Newly Missing In 2B
+             * @default 0
+             */
+            newly_missing_in_2b: number;
+            /**
+             * Resolved Count
+             * @default 0
+             */
+            resolved_count: number;
+            /** Changed Items */
+            changed_items?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** ReconInvoiceSnapshot */
+        ReconInvoiceSnapshot: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Gstin */
+            gstin: string;
+            /** Pan */
+            pan: string;
+            /** Inv No Raw */
+            inv_no_raw: string;
+            /** Inv No Norm */
+            inv_no_norm: string;
+            /**
+             * Inv Date
+             * Format: date
+             */
+            inv_date: string;
+            /** Taxable */
+            taxable: string;
+            /** Igst */
+            igst: string;
+            /** Cgst */
+            cgst: string;
+            /** Sgst */
+            sgst: string;
+            /** Cess */
+            cess: string;
+            /** Total */
+            total: string;
+            /** Doc Type */
+            doc_type: string;
+            /** Pos */
+            pos?: string | null;
+            /**
+             * Reverse Charge
+             * @default false
+             */
+            reverse_charge: boolean;
+        };
+        /** ReconResultOut */
+        ReconResultOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Books Invoice Id */
+            books_invoice_id?: string | null;
+            /** Gstr2B Invoice Id */
+            gstr2b_invoice_id?: string | null;
+            /** Category */
+            category: string;
+            /** Reasons */
+            reasons?: string[];
+            /** Score */
+            score?: string | null;
+            /** Pass No */
+            pass_no?: number | null;
+            /** Diff */
+            diff?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Review Status
+             * @default none
+             */
+            review_status: string;
+            /** Reviewed By */
+            reviewed_by?: string | null;
+            /** Reviewed At */
+            reviewed_at?: string | null;
+            /** Vendor Name */
+            vendor_name?: string | null;
+            books_invoice?: components["schemas"]["ReconInvoiceSnapshot"] | null;
+            gstr2b_invoice?: components["schemas"]["ReconInvoiceSnapshot"] | null;
+        };
+        /** ReconResultsPageOut */
+        ReconResultsPageOut: {
+            /** Items */
+            items: components["schemas"]["ReconResultOut"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total Pages */
+            total_pages: number;
+            /** Grouped By Vendor */
+            grouped_by_vendor?: components["schemas"]["VendorGroupSummaryOut"][] | null;
+        };
+        /** ReconRunCreateIn */
+        ReconRunCreateIn: {
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Books Upload Id */
+            books_upload_id?: string | null;
+            /** Gstr2B Upload Id */
+            gstr2b_upload_id?: string | null;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /**
+             * Use Posting Date Fallback
+             * @default false
+             */
+            use_posting_date_fallback: boolean;
+        };
+        /** ReconRunOut */
+        ReconRunOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Company Id
+             * Format: uuid
+             */
+            company_id: string;
+            /**
+             * Period
+             * Format: date
+             */
+            period: string;
+            /** Books Upload Id */
+            books_upload_id?: string | null;
+            /** Gstr2B Upload Id */
+            gstr2b_upload_id?: string | null;
+            /** Books Upload Version */
+            books_upload_version?: number | null;
+            /** Gstr2B Upload Version */
+            gstr2b_upload_version?: number | null;
+            /** Settings Snapshot */
+            settings_snapshot?: {
+                [key: string]: unknown;
+            };
+            /** Status */
+            status: string;
+            /** Summary */
+            summary?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Triggered By */
+            triggered_by?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Dry Run Results */
+            dry_run_results?: components["schemas"]["ReconResultOut"][] | null;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1546,6 +1944,23 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** VendorGroupSummaryOut */
+        VendorGroupSummaryOut: {
+            /** Gstin */
+            gstin: string;
+            /** Pan */
+            pan: string;
+            /** Vendor Name */
+            vendor_name: string;
+            /** Row Count */
+            row_count: number;
+            /** Total Taxable */
+            total_taxable: string;
+            /** Total Itc */
+            total_itc: string;
+            /** Total Amount */
+            total_amount: string;
         };
         /** VendorImportCommitIn */
         VendorImportCommitIn: {
@@ -3139,6 +3554,321 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MappingPresetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recon_runs_api_v1_recon_runs_get: {
+        parameters: {
+            query?: {
+                period?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconRunOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_recon_run_api_v1_recon_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconRunCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recon_run_api_v1_recon_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recon_run_diff_api_v1_recon_runs__run_id__diff_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconDiffOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_recon_results_api_v1_recon_runs__run_id__results_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                vendor?: string | null;
+                q?: string | null;
+                reason?: string | null;
+                review_status?: string | null;
+                group_by_vendor?: boolean;
+                page?: number;
+                page_size?: number;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconResultsPageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_queue_api_v1_recon_review_get: {
+        parameters: {
+            query?: {
+                run_id?: string | null;
+                include_decided?: boolean;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconResultOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_recon_decision_api_v1_recon_results__result_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_recon_decision_api_v1_recon_results__result_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                result_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconDecisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_recon_results_xlsx_api_v1_recon_runs__run_id__export_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+            };
+            header?: {
+                "X-Company-Id"?: string | null;
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -21,6 +21,7 @@ from app.routers import (
     invites,
     me,
     platform,
+    recon,
     team,
     uploads,
     vendors,
@@ -87,3 +88,4 @@ app.include_router(platform.router, prefix="/api/v1")
 app.include_router(audit.router, prefix="/api/v1")
 app.include_router(vendors.router, prefix="/api/v1")
 app.include_router(uploads.router, prefix="/api/v1")
+app.include_router(recon.router, prefix="/api/v1")

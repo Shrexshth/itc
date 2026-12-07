@@ -104,6 +104,18 @@ export default function NewUploadWizardPage() {
 
   const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+  const extractErrorMessage = (errBody: any, fallback: string): string => {
+    if (!errBody) return fallback;
+    if (typeof errBody.error?.message === "string") return errBody.error.message;
+    if (typeof errBody.detail === "string") return errBody.detail;
+    if (Array.isArray(errBody.detail)) {
+      return errBody.detail
+        .map((d: any) => d?.msg || JSON.stringify(d))
+        .join("; ");
+    }
+    return fallback;
+  };
+
   const fetchPreview = async (id: string, sheet?: string) => {
     const headers = authService.getAuthHeaders();
     const sheetQuery = sheet ? `?sheet=${encodeURIComponent(sheet)}` : "";
@@ -111,8 +123,8 @@ export default function NewUploadWizardPage() {
       headers,
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ detail: "Preview generation failed" }));
-      throw new Error(err.detail || "Preview generation failed");
+      const err = await res.json().catch(() => null);
+      throw new Error(extractErrorMessage(err, "Preview generation failed"));
     }
     const data: PreviewData = await res.json();
     setPreview(data);
@@ -140,18 +152,28 @@ export default function NewUploadWizardPage() {
       formData.append("period", period);
 
       const authHeaders = authService.getAuthHeaders();
+      const multipartHeaders: Record<string, string> = {};
+      if (authHeaders["Authorization"]) {
+        multipartHeaders["Authorization"] = authHeaders["Authorization"];
+      }
+      if (authHeaders["X-Company-Id"]) {
+        multipartHeaders["X-Company-Id"] = authHeaders["X-Company-Id"];
+      }
+
       const res = await fetch(`${API_BASE_URL}/api/v1/uploads`, {
         method: "POST",
-        headers: authHeaders,
+        headers: multipartHeaders,
         body: formData,
       });
 
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: "Upload failed" }));
+        const err = await res.json().catch(() => null);
         if (res.status === 409) {
-          throw new Error(err.detail || "Duplicate file detected for this filing period (Case U01).");
+          throw new Error(
+            extractErrorMessage(err, "Duplicate file detected for this filing period (Case U01).")
+          );
         }
-        throw new Error(err.detail || "Upload failed");
+        throw new Error(extractErrorMessage(err, "Upload failed"));
       }
 
       const upload = await res.json();
@@ -328,6 +350,7 @@ export default function NewUploadWizardPage() {
                   <option value="2026-07-01">July 2026</option>
                   <option value="2026-06-01">June 2026</option>
                   <option value="2026-05-01">May 2026</option>
+                  <option value="2024-05-01">May 2024</option>
                 </select>
                 <span className="text-[11px] text-content-muted mt-1 block">
                   Dates falling outside selected period are detected and flagged (Case U03).

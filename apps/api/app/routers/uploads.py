@@ -90,6 +90,10 @@ async def create_upload(
         raise ValidationError("Uploaded file is empty")
 
     filename = file.filename or "upload"
+    if clean_kind == "gstr2b" and filename.lower().endswith(".csv"):
+        raise ValidationError(
+            "GSTR-2B uploads must be GSTN Portal JSON (.json) or Excel (.xlsx). For CSV files, select Tally Purchase Register."
+        )
 
     # U08: Security verification
     try:
